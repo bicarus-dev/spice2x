@@ -15,6 +15,7 @@
 
 #include "hooks/graphics/graphics.h"
 #include "avs/game.h"
+#include "util/deferlog.h"
 #include "util/detour.h"
 #include "util/flags_helper.h"
 #include "util/libutils.h"
@@ -325,6 +326,31 @@ namespace sysutils {
                 monitor_index++;
             }
             device_index++;
+        }
+
+        const auto &monitors = enumerate_monitors();
+        if (monitors.size() < 2) {
+            return;
+        }
+
+        const auto &first = monitors.front();
+        for (const auto &monitor : monitors) {
+            if (monitor.adapter_id_LowPart != first.adapter_id_LowPart ||
+                monitor.adapter_id_HighPart != first.adapter_id_HighPart) {
+
+                const auto warning = fmt::format(
+                    "active displays {} and {} are connected to different GPUs",
+                    first.display_name,
+                    monitor.display_name);
+                const auto *advice = "connect both displays to the same GPU";
+                log_warning("gpuinfo", "{}; {}", warning, advice);
+                deferredlogs::defer_error_messages({
+                    warning,
+                    "    exclusive fullscreen across these displays may not work",
+                    fmt::format("    {}", advice),
+                });
+                break;
+            }
         }
     }
 
